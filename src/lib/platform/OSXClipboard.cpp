@@ -10,6 +10,7 @@
 #include "arch/ArchException.h"
 #include "base/Log.h"
 #include "platform/OSXClipboardBMPConverter.h"
+#include "platform/OSXClipboardFileConverter.h"
 #include "platform/OSXClipboardHTMLConverter.h"
 #include "platform/OSXClipboardPNGConverter.h"
 #include "platform/OSXClipboardTextConverter.h"
@@ -23,6 +24,7 @@
 OSXClipboard::OSXClipboard() : m_time(0), m_pboard(nullptr)
 {
   m_converters.push_back(new OSXClipboardHTMLConverter);
+  m_converters.push_back(new OSXClipboardFileConverter);
   m_converters.push_back(new OSXClipboardPNGConverter);
   m_converters.push_back(new OSXClipboardBMPConverter);
   m_converters.push_back(new OSXClipboardUTF8Converter);

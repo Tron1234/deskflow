@@ -73,6 +73,8 @@ elseif(APPLE)
     OSXClipboardAnyTextConverter.h
     OSXClipboardBMPConverter.cpp
     OSXClipboardBMPConverter.h
+    OSXClipboardFileConverter.cpp
+    OSXClipboardFileConverter.h
     OSXClipboardPNGConverter.cpp
     OSXClipboardPNGConverter.h
     OSXClipboardHTMLConverter.cpp
