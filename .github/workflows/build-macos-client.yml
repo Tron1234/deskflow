@@ -1,0 +1,28 @@
+name: Build macOS client
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install dependencies
+        uses: ./.github/actions/install-dependencies
+        with:
+          qt-version: "6.12"
+      - name: Install build tools
+        run: brew install cmake ninja
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14
+      - name: Build
+        run: cmake --build build -j8
+      - name: Ad-hoc sign app bundle
+        run: codesign --force --deep --sign - build/bin/Deskflow.app
+      - name: Package
+        run: cmake --build build --target package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: deskflow-macos-arm64
+          path: build/*.dmg
