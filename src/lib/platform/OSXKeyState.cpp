@@ -696,10 +696,10 @@ void OSXKeyState::fakeKey(const Keystroke &keystroke)
     if (virtualKey == s_capsLockVK) {
       if (keyDown) {
         setKeyboardModifiers(s_controlVK, true);
-        postHIDVirtualKey(s_controlVK, true);
-        postHIDVirtualKey(kVK_Space, true);
-        postHIDVirtualKey(kVK_Space, false);
-        postHIDVirtualKey(s_controlVK, false);
+        postKeyboardKey(s_controlVK, true);
+        postKeyboardKey(kVK_Space, true);
+        postKeyboardKey(kVK_Space, false);
+        postKeyboardKey(s_controlVK, false);
         setKeyboardModifiers(s_controlVK, false);
       }
       break;
