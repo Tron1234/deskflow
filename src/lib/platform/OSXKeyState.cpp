@@ -689,6 +689,22 @@ void OSXKeyState::fakeKey(const Keystroke &keystroke)
         client
     );
 
+    // Local patch: a forwarded Caps Lock cannot trigger macOS input-source
+    // switching (that only works for a locally attached keyboard), so
+    // translate it into Control+Space on the client instead. This only
+    // affects keys injected by Deskflow; the local keyboard is untouched.
+    if (virtualKey == s_capsLockVK) {
+      if (keyDown) {
+        setKeyboardModifiers(s_controlVK, true);
+        postHIDVirtualKey(s_controlVK, true);
+        postHIDVirtualKey(kVK_Space, true);
+        postHIDVirtualKey(kVK_Space, false);
+        postHIDVirtualKey(s_controlVK, false);
+        setKeyboardModifiers(s_controlVK, false);
+      }
+      break;
+    }
+
     setKeyboardModifiers(virtualKey, keyDown);
     if (postHIDVirtualKey(virtualKey, keyDown) != KERN_SUCCESS) {
       LOG_WARN("fail to post hid event");
