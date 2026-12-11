@@ -60,6 +60,10 @@ std::string OSXClipboardFileConverter::fromIClipboard(const std::string &data) c
   if (!dir.mkpath(".")) {
     return std::string();
   }
+  // Only the current clipboard file is kept; clear previous transfers.
+  for (const QFileInfo &old : dir.entryInfoList(QDir::Files)) {
+    QFile::remove(old.absoluteFilePath());
+  }
   QString path = dir.filePath(name);
   const QFileInfo info(name);
   for (int i = 1; QFile::exists(path); ++i) {
