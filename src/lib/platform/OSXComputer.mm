@@ -40,6 +40,7 @@
 #include <libproc.h>
 #include <mach-o/dyld.h>
 #include <math.h>
+#include <cstdlib>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -69,6 +70,19 @@ static inline bool needsEventNumber()
 
 int getSecureInputEventPID();
 std::string getProcessName(int pid);
+
+// Local patch: while the cursor is on a client, remap the physical Caps Lock
+// to F18 at the HID layer so macOS on this (server) machine does not switch
+// its own input source. Restored as soon as the cursor returns here, so
+// local Caps Lock behavior is untouched while typing on this machine.
+static void setCapsLockRemap(bool enable)
+{
+  const char *cmd =
+      enable ? "/usr/bin/hidutil property --set '{\"UserKeyMapping\":[{\"HIDKeyboardModifierMappingSrc\":0x700000039,"
+               "\"HIDKeyboardModifierMappingDst\":0x70000006D}]}' >/dev/null 2>&1"
+             : "/usr/bin/hidutil property --set '{\"UserKeyMapping\":[]}' >/dev/null 2>&1";
+  std::system(cmd);
+}
 
 // TODO: upgrade deprecated function usage in these functions.
 void setZeroSuppressionInterval();
@@ -784,6 +798,9 @@ void OSXComputer::disable()
     m_axTimer = nullptr;
   }
 
+  if (m_isPrimary) {
+    setCapsLockRemap(false);
+  }
   m_isOnComputer = m_isPrimary;
 }
 
@@ -793,6 +810,7 @@ void OSXComputer::enter()
   showCursor();
 
   if (m_isPrimary) {
+    setCapsLockRemap(false);
     // re-couple the mouse to the cursor, undoing the capture from leave()
     CGAssociateMouseAndMouseCursorPosition(true);
     setZeroSuppressionInterval();
@@ -821,6 +839,7 @@ void OSXComputer::leave()
   hideCursor();
 
   if (m_isPrimary) {
+    setCapsLockRemap(true);
     avoidHesitatingCursor();
 
     // capture the mouse: freeze the cursor so no local app sees motion while on
@@ -1146,6 +1165,19 @@ bool OSXComputer::onKey(CGEventRef event)
   bool down = (eventKind == kCGEventKeyDown);
   bool up = (eventKind == kCGEventKeyUp);
   bool isRepeat = (CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat) == 1);
+
+  // Local patch: F18 here is the physical Caps Lock remapped while the
+  // cursor is on a client (see setCapsLockRemap). Forward it as Caps Lock;
+  // the client translates it into Control+Space.
+  if (virtualKey == kVK_F18 && !m_isOnComputer) {
+    if (!isRepeat && (down || up)) {
+      m_keyState->sendKeyEvent(
+          getEventTarget(), down, false, kKeyCapsLock, m_keyState->getActiveModifiers(), 1,
+          static_cast<KeyButton>(kVK_CapsLock + 1)
+      );
+    }
+    return true;
+  }
 
   // map event to keys
   KeyModifierMask mask;
