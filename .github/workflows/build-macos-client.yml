@@ -18,10 +18,17 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTS=OFF -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14
       - name: Build
         run: cmake --build build -j8
-      - name: Ad-hoc sign app bundle
-        run: codesign --force --deep --sign - build/bin/Deskflow.app
       - name: Package
-        run: cmake --build build --target package
+        run: |
+          for i in 1 2 3 4 5; do
+            if cmake --build build --target package; then
+              echo "Package successful"
+              exit 0
+            fi
+            echo "Package attempt $i failed"
+            sleep 2
+          done
+          exit 1
       - uses: actions/upload-artifact@v7
         with:
           name: deskflow-macos-arm64
