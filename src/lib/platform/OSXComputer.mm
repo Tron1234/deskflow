@@ -1170,7 +1170,10 @@ bool OSXComputer::onKey(CGEventRef event)
   // cursor is on a client (see setCapsLockRemap). Forward it as Caps Lock;
   // the client translates it into Control+Space.
   if (virtualKey == kVK_F18 && !m_isOnComputer) {
-    if (!isRepeat && (down || up)) {
+    // Only on press: sendKeyEvent treats Caps Lock as half-duplex and emits
+    // a down+up pair per call, so forwarding the release too would switch
+    // the client input source twice and bounce straight back.
+    if (!isRepeat && down) {
       m_keyState->sendKeyEvent(
           getEventTarget(), down, false, kKeyCapsLock, m_keyState->getActiveModifiers(), 1,
           static_cast<KeyButton>(kVK_CapsLock + 1)
