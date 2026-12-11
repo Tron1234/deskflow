@@ -407,6 +407,17 @@ bool OSXKeyState::fakeCtrlAltDel()
   return false;
 }
 
+bool OSXKeyState::isIgnoredKey(KeyID key, KeyModifierMask mask) const
+{
+  // Local patch: let a forwarded Caps Lock reach fakeKey(), where it is
+  // translated into Control+Space for input-source switching. Other
+  // toggle keys keep the default ignored behavior.
+  if (key == kKeyCapsLock) {
+    return false;
+  }
+  return KeyState::isIgnoredKey(key, mask);
+}
+
 bool OSXKeyState::fakeMediaKey(KeyID id)
 {
   return fakeNativeMediaKey(id);
