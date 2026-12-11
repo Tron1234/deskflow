@@ -407,6 +407,17 @@ bool OSXKeyState::fakeCtrlAltDel()
   return false;
 }
 
+bool OSXKeyState::isIgnoredKey(KeyID key, KeyModifierMask mask) const
+{
+  // Local patch: let a forwarded Caps Lock reach fakeKey(), where it is
+  // translated into Control+Space for input-source switching. Other
+  // toggle keys keep the default ignored behavior.
+  if (key == kKeyCapsLock) {
+    return false;
+  }
+  return KeyState::isIgnoredKey(key, mask);
+}
+
 bool OSXKeyState::fakeMediaKey(KeyID id)
 {
   return fakeNativeMediaKey(id);
@@ -688,6 +699,22 @@ void OSXKeyState::fakeKey(const Keystroke &keystroke)
         "  button=0x%04x virtualKey=0x%04x keyDown=%s client=0x%04x", button, virtualKey, keyDown ? "down" : "up",
         client
     );
+
+    // Local patch: a forwarded Caps Lock cannot trigger macOS input-source
+    // switching (that only works for a locally attached keyboard), so
+    // translate it into Control+Space on the client instead. This only
+    // affects keys injected by Deskflow; the local keyboard is untouched.
+    if (virtualKey == s_capsLockVK) {
+      if (keyDown) {
+        setKeyboardModifiers(s_controlVK, true);
+        postKeyboardKey(s_controlVK, true);
+        postKeyboardKey(kVK_Space, true);
+        postKeyboardKey(kVK_Space, false);
+        postKeyboardKey(s_controlVK, false);
+        setKeyboardModifiers(s_controlVK, false);
+      }
+      break;
+    }
 
     setKeyboardModifiers(virtualKey, keyDown);
     if (postHIDVirtualKey(virtualKey, keyDown) != KERN_SUCCESS) {
