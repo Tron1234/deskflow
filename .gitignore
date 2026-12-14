@@ -6,6 +6,8 @@
 # temp dirs created during build
 /build
 /dist
+/build14
+/dist14
 /deps
 /tmp
 /vcpkg
