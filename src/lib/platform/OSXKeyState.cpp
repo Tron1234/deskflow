@@ -407,6 +407,25 @@ bool OSXKeyState::fakeCtrlAltDel()
   return false;
 }
 
+void OSXKeyState::fakeKeyDown(KeyID id, KeyModifierMask mask, KeyButton button, const std::string &lang)
+{
+  // Local patch: a forwarded Caps Lock is an input-source switch request,
+  // not a modifier. Handle it here and return, so it never enters the
+  // active-modifier bookkeeping. Otherwise the lock state stays set and
+  // every following keystroke gets wrapped in synthesized Caps Lock
+  // up/down keystrokes, toggling the input source on each key.
+  if (id == kKeyCapsLock) {
+    setKeyboardModifiers(s_controlVK, true);
+    postKeyboardKey(s_controlVK, true);
+    postKeyboardKey(kVK_Space, true);
+    postKeyboardKey(kVK_Space, false);
+    postKeyboardKey(s_controlVK, false);
+    setKeyboardModifiers(s_controlVK, false);
+    return;
+  }
+  KeyState::fakeKeyDown(id, mask, button, lang);
+}
+
 bool OSXKeyState::isIgnoredKey(KeyID key, KeyModifierMask mask) const
 {
   // Local patch: let a forwarded Caps Lock reach fakeKey(), where it is
@@ -700,19 +719,10 @@ void OSXKeyState::fakeKey(const Keystroke &keystroke)
         client
     );
 
-    // Local patch: a forwarded Caps Lock cannot trigger macOS input-source
-    // switching (that only works for a locally attached keyboard), so
-    // translate it into Control+Space on the client instead. This only
-    // affects keys injected by Deskflow; the local keyboard is untouched.
+    // Local patch: forwarded Caps Lock is handled in fakeKeyDown() above.
+    // A Caps Lock keystroke reaching fakeKey() is synthesized modifier
+    // bookkeeping, not a user press, so it must not switch input source.
     if (virtualKey == s_capsLockVK) {
-      if (keyDown) {
-        setKeyboardModifiers(s_controlVK, true);
-        postKeyboardKey(s_controlVK, true);
-        postKeyboardKey(kVK_Space, true);
-        postKeyboardKey(kVK_Space, false);
-        postKeyboardKey(s_controlVK, false);
-        setKeyboardModifiers(s_controlVK, false);
-      }
       break;
     }
 

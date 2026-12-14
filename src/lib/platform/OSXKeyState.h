@@ -80,6 +80,7 @@ public:
   // IKeyState overrides
   bool fakeCtrlAltDel() override;
   bool fakeMediaKey(KeyID id) override;
+  void fakeKeyDown(KeyID id, KeyModifierMask mask, KeyButton button, const std::string &lang) override;
   KeyModifierMask pollActiveModifiers() const override;
   int32_t pollActiveGroup() const override;
   void pollPressedKeys(KeyButtonSet &pressedKeys) const override;
