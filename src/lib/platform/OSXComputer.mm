@@ -806,6 +806,44 @@ void OSXComputer::disable()
   m_isOnComputer = m_isPrimary;
 }
 
+namespace {
+// Local patch: a CJKV input source (e.g. Pinyin) can end up half-active on
+// the client -- shown in the menu bar but typing plain English, even on the
+// local keyboard. Switching away and back in the menu fixes it, so do that
+// automatically when the cursor enters the client. No-op for plain layouts.
+void reactivateInputSource()
+{
+  TISInputSourceRef current = TISCopyCurrentKeyboardInputSource();
+  if (!current) {
+    return;
+  }
+  auto *currentID = (CFStringRef)TISGetInputSourceProperty(current, kTISPropertyInputSourceID);
+  bool isInputMethod =
+      currentID && CFStringFind(currentID, CFSTR("inputmethod"), kCFCompareCaseInsensitive).location != kCFNotFound;
+  if (!isInputMethod) {
+    CFRelease(current);
+    return;
+  }
+  CFMutableDictionaryRef filter = CFDictionaryCreateMutable(
+      nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks
+  );
+  CFDictionarySetValue(filter, kTISPropertyInputSourceID, CFSTR("com.apple.keylayout.ABC"));
+  CFArrayRef list = TISCreateInputSourceList(filter, false);
+  CFRelease(filter);
+  if (list && CFArrayGetCount(list) > 0) {
+    auto *abc = (TISInputSourceRef)CFArrayGetValueAtIndex(list, 0);
+    if (TISSelectInputSource(abc) == noErr) {
+      Arch::sleep(0.05);
+      TISSelectInputSource(current);
+    }
+  }
+  if (list) {
+    CFRelease(list);
+  }
+  CFRelease(current);
+}
+} // namespace
+
 void OSXComputer::enter()
 {
   m_isOnComputer = true;
@@ -828,6 +866,7 @@ void OSXComputer::enter()
     }
 
     avoidSupression();
+    reactivateInputSource();
   }
 }
 
