@@ -811,7 +811,7 @@ namespace {
 // the client -- shown in the menu bar but typing plain English, even on the
 // local keyboard. Switching away and back in the menu fixes it, so do that
 // automatically when the cursor enters the client. No-op for plain layouts.
-void reactivateInputSource()
+void reactivateInputSourceOnMain()
 {
   TISInputSourceRef current = TISCopyCurrentKeyboardInputSource();
   if (!current) {
@@ -833,14 +833,27 @@ void reactivateInputSource()
   if (list && CFArrayGetCount(list) > 0) {
     auto *abc = (TISInputSourceRef)CFArrayGetValueAtIndex(list, 0);
     if (TISSelectInputSource(abc) == noErr) {
-      Arch::sleep(0.05);
-      TISSelectInputSource(current);
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        TISSelectInputSource(current);
+        CFRelease(list);
+        CFRelease(current);
+      });
+      return;
     }
   }
   if (list) {
     CFRelease(list);
   }
   CFRelease(current);
+}
+
+// TIS/TSM APIs abort when called concurrently from multiple threads, and
+// enter() runs on the client event thread, so hop to the main queue.
+void reactivateInputSource()
+{
+  dispatch_async(dispatch_get_main_queue(), ^{
+    reactivateInputSourceOnMain();
+  });
 }
 } // namespace
 
