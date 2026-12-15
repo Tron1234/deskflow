@@ -13,6 +13,7 @@
 
 #include <Carbon/Carbon.h>
 #include <IOKit/hidsystem/IOHIDLib.h>
+#include <dispatch/dispatch.h>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
@@ -415,12 +416,39 @@ void OSXKeyState::fakeKeyDown(KeyID id, KeyModifierMask mask, KeyButton button, 
   // every following keystroke gets wrapped in synthesized Caps Lock
   // up/down keystrokes, toggling the input source on each key.
   if (id == kKeyCapsLock) {
-    setKeyboardModifiers(s_controlVK, true);
-    postKeyboardKey(s_controlVK, true);
-    postKeyboardKey(kVK_Space, true);
-    postKeyboardKey(kVK_Space, false);
-    postKeyboardKey(s_controlVK, false);
-    setKeyboardModifiers(s_controlVK, false);
+    // Select the other input source directly, like clicking the menu bar:
+    // simulated Control+Space left the CJKV source half-active (shown in
+    // the menu bar but typing English until clicked). TIS APIs must run
+    // on the main thread; concurrent calls abort.
+    dispatch_async(dispatch_get_main_queue(), ^{
+      TISInputSourceRef current = TISCopyCurrentKeyboardInputSource();
+      if (!current) {
+        return;
+      }
+      auto *currentID = (CFStringRef)TISGetInputSourceProperty(current, kTISPropertyInputSourceID);
+      bool isInputMethod = currentID &&
+                           CFStringFind(currentID, CFSTR("inputmethod"), kCFCompareCaseInsensitive).location !=
+                               kCFNotFound;
+      CFArrayRef list = TISCreateInputSourceList(nullptr, false);
+      if (list) {
+        for (CFIndex i = 0; i < CFArrayGetCount(list); i++) {
+          auto *source = (TISInputSourceRef)CFArrayGetValueAtIndex(list, i);
+          auto *sourceID = (CFStringRef)TISGetInputSourceProperty(source, kTISPropertyInputSourceID);
+          if (!sourceID) {
+            continue;
+          }
+          bool sourceIsInputMethod =
+              CFStringFind(sourceID, CFSTR("inputmethod"), kCFCompareCaseInsensitive).location != kCFNotFound;
+          bool isABC = CFStringCompare(sourceID, CFSTR("com.apple.keylayout.ABC"), 0) == kCFCompareEqualTo;
+          if ((isInputMethod && isABC) || (!isInputMethod && sourceIsInputMethod)) {
+            TISSelectInputSource(source);
+            break;
+          }
+        }
+        CFRelease(list);
+      }
+      CFRelease(current);
+    });
     return;
   }
   KeyState::fakeKeyDown(id, mask, button, lang);

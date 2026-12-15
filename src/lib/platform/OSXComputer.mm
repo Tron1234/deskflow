@@ -806,56 +806,6 @@ void OSXComputer::disable()
   m_isOnComputer = m_isPrimary;
 }
 
-namespace {
-// Local patch: a CJKV input source (e.g. Pinyin) can end up half-active on
-// the client -- shown in the menu bar but typing plain English, even on the
-// local keyboard. Switching away and back in the menu fixes it, so do that
-// automatically when the cursor enters the client. No-op for plain layouts.
-void reactivateInputSourceOnMain()
-{
-  TISInputSourceRef current = TISCopyCurrentKeyboardInputSource();
-  if (!current) {
-    return;
-  }
-  auto *currentID = (CFStringRef)TISGetInputSourceProperty(current, kTISPropertyInputSourceID);
-  bool isInputMethod =
-      currentID && CFStringFind(currentID, CFSTR("inputmethod"), kCFCompareCaseInsensitive).location != kCFNotFound;
-  if (!isInputMethod) {
-    CFRelease(current);
-    return;
-  }
-  CFMutableDictionaryRef filter = CFDictionaryCreateMutable(
-      nullptr, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks
-  );
-  CFDictionarySetValue(filter, kTISPropertyInputSourceID, CFSTR("com.apple.keylayout.ABC"));
-  CFArrayRef list = TISCreateInputSourceList(filter, false);
-  CFRelease(filter);
-  if (list && CFArrayGetCount(list) > 0) {
-    auto *abc = (TISInputSourceRef)CFArrayGetValueAtIndex(list, 0);
-    if (TISSelectInputSource(abc) == noErr) {
-      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
-        TISSelectInputSource(current);
-        CFRelease(list);
-        CFRelease(current);
-      });
-      return;
-    }
-  }
-  if (list) {
-    CFRelease(list);
-  }
-  CFRelease(current);
-}
-
-// TIS/TSM APIs abort when called concurrently from multiple threads, and
-// enter() runs on the client event thread, so hop to the main queue.
-void reactivateInputSource()
-{
-  dispatch_async(dispatch_get_main_queue(), ^{
-    reactivateInputSourceOnMain();
-  });
-}
-} // namespace
 
 void OSXComputer::enter()
 {
@@ -879,7 +829,6 @@ void OSXComputer::enter()
     }
 
     avoidSupression();
-    reactivateInputSource();
   }
 }
 
