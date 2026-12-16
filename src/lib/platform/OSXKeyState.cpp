@@ -441,7 +441,19 @@ void OSXKeyState::fakeKeyDown(KeyID id, KeyModifierMask mask, KeyButton button, 
               CFStringFind(sourceID, CFSTR("inputmethod"), kCFCompareCaseInsensitive).location != kCFNotFound;
           bool isABC = CFStringCompare(sourceID, CFSTR("com.apple.keylayout.ABC"), 0) == kCFCompareEqualTo;
           if ((isInputMethod && isABC) || (!isInputMethod && sourceIsInputMethod)) {
-            TISSelectInputSource(source);
+            if (isInputMethod) {
+              // Cancel any in-progress composition first, otherwise the
+              // candidate window is orphaned on screen after switching.
+              postKeyboardKey(kVK_Escape, true);
+              postKeyboardKey(kVK_Escape, false);
+              CFRetain(source);
+              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+                TISSelectInputSource(source);
+                CFRelease(source);
+              });
+            } else {
+              TISSelectInputSource(source);
+            }
             break;
           }
         }
